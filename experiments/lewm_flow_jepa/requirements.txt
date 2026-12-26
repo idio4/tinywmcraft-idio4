@@ -1,0 +1,4 @@
+# The ClearML lab image supplies CUDA-enabled PyTorch. Install these in addition.
+einops==0.8.1
+numpy>=2.0
+clearml>=1.16
