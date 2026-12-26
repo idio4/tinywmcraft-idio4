@@ -44,14 +44,16 @@ For worker checks, export a private, compact fixture from complete episodes. Thi
 python experiments/lewm_flow_jepa/export_smoke_data.py --out data/jepa_smoke_windows.npz --windows-per-split 8
 ```
 
-Then pass the local fixture path or a ClearML `s3://` URI to `train_model.py --smoke --clearml --require-cuda`. Smoke mode requires CUDA by default and prints the detected GPU name before training; local CPU debugging must opt in with `--allow-cpu`. It runs one epoch with two optimizer batches and one validation batch, writes a model checkpoint, config and metrics, and uploads them as ClearML artifacts. ClearML initialization happens before `argparse` parses CLI values, so worker-side overrides are applied. Required Python packages are in `requirements.txt`; the lab's PyTorch CUDA image provides PyTorch. Both objectives completed in local CPU smoke runs; the remote 3090 run is still pending.
+Then pass the local fixture path or a ClearML `s3://` URI to `train_model.py --smoke --clearml --require-cuda`. Smoke mode requires CUDA by default and prints the detected GPU name before training; local CPU debugging must opt in with `--allow-cpu`. It runs one epoch with two optimizer batches and one validation batch, writes a model checkpoint, config and metrics, and uploads them as ClearML artifacts. ClearML initialization happens before `argparse` parses CLI values, so worker-side overrides are applied. Required Python packages are in `requirements.txt`; the lab's PyTorch CUDA image provides PyTorch. Both smoke runs completed on RTX 3090 workers.
+
+Full training writes an atomic `resume.pt` at every completed epoch. It includes model parameters, optimizer moments, Python/NumPy/PyTorch/CUDA RNG state, the next epoch, and model/split/config metadata. ClearML runs upload this as the `resume` artifact each epoch. Resume from a local file or storage URI with `--resume <path-or-s3-uri>`; the loader rejects checkpoints whose model revision, data split, or training config differs.
 
 ## Known gaps to resolve
 
 - The train split has stream and episode IDs; the eval file is pre-windowed and lacks IDs. Do not use it to claim train/eval trajectory independence.
 - Use `data.py` to split complete `(stream, episode)` groups and build windows that do not cross `dones` or `truncated` boundaries. Store the split fingerprint with configs/checkpoints.
-- Existing TinyWMCraft labels are reward/done, not Craftax inventory/achievement state. Goal-head labels need to be recorded from the simulator on a separate labeling pass or recovered from source trajectories; no hidden state may be passed into the learned model/planner at evaluation.
-- The experiment still needs model configs/adapters, goal-label extraction, goal heads, categorical CEM, oracle planner, paired task harness, CSV output and report.
+- Existing TinyWMCraft labels are reward/done, not Craftax inventory/achievement state. A separate controlled label set is recorded by the simulator. No hidden state is passed to the frozen world models; simulator inventory is used only as the supervised target.
+- The experiment still needs categorical CEM, oracle planner, paired task harness, CSV output and report.
 
 ## Replay and separate goal-label collection
 
@@ -66,6 +68,17 @@ python experiments/lewm_flow_jepa/collect_labeled.py --out data/labeled_goals.np
 The default writes 100 controlled episodes × 100 RGB observations (10,000 frames), alternating feasible wood and stone collection fixtures. Each episode has an explicit seed, an event time, incoming actions, per-frame counts for all 12 inventory fields, health and all 22 Craftax achievement flags. Collection is verified against the actual Craftax state and the script writes a compact JSON report beside the archive. `episode_ids` supports episode-level train/validation splits. This is a separate dataset: it does not rewrite either original world-model training archive. It is controlled supervision data, not a substitute for diverse world-model training data or proof that the original trajectories replay exactly.
 
 Smoke collection (4 × 50 frames) succeeded with 2/2 wood episodes and 2/2 stone episodes recording their expected inventory increase after the gather action. Repeating that smoke collection with the same seed produced arrays identical byte for byte. The full default collection contains 50/50 successful wood and 50/50 successful stone episodes, 1,161 pre-event wood frames and 3,839 post-event wood frames, and 1,140 pre-event stone frames and 3,860 post-event stone frames. There were no terminated episodes or padding after termination. `data/train.npz` and `data/eval.npz` retain their original SHA-256 hashes from download.
+
+## Goal head probes
+
+`goal_heads.py` loads a trained world-model checkpoint, freezes it, and fits the same small two-output head to predict whether wood and stone inventory counts are nonzero. The labeled episodes are split by episode, stratified by wood/stone task, before latent extraction. It reports accuracy on held-out actual frame embeddings and on held-out predicted latent trajectories. LeWorldModel is rolled recursively; Flow-JEPA futures are sampled four times and their head probabilities are averaged. Run once per full checkpoint:
+
+```sh
+python experiments/lewm_flow_jepa/goal_heads.py --model lewm --checkpoint runs/lewm/lewm.pt --out runs/lewm/goal_heads
+python experiments/lewm_flow_jepa/goal_heads.py --model flow_jepa --checkpoint runs/flow_jepa/flow_jepa.pt --out runs/flow_jepa/goal_heads
+```
+
+The supervised labels come from the separate controlled fixtures, so this measures probe fit and transfer on those task episodes. It is not broad goal generalization. Smoke checkpoints should only be used to validate the code path, not to report scientific accuracy.
 
 ## Dataset inspection
 

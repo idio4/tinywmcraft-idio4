@@ -22,6 +22,53 @@ UPSTREAM = {
 }
 
 
+def save_resume_checkpoint(path, *, model, optimizer, next_epoch, metadata):
+    """Atomically save all state needed to continue from the next epoch."""
+    import torch
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = {
+        "model": model.state_dict(),
+        "optimizer": optimizer.state_dict(),
+        "next_epoch": int(next_epoch),
+        "metadata": metadata,
+        "rng": {
+            "python": random.getstate(),
+            "numpy": np.random.get_state(),
+            "torch": torch.get_rng_state(),
+            "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+        },
+    }
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(state, tmp)
+    os.replace(tmp, path)
+
+
+def restore_resume_checkpoint(path, *, model, optimizer, expected_metadata):
+    """Restore a resume checkpoint after validating model/split identity."""
+    import torch
+
+    state = torch.load(path, map_location="cpu", weights_only=False)
+    metadata = state.get("metadata", {})
+    for key in ("model", "upstream_commit", "split_fingerprint", "config"):
+        if metadata.get(key) != expected_metadata.get(key):
+            raise ValueError(f"resume checkpoint {key} does not match this run")
+    model.load_state_dict(state["model"])
+    optimizer.load_state_dict(state["optimizer"])
+    random.setstate(state["rng"]["python"])
+    np.random.set_state(state["rng"]["numpy"])
+    torch.set_rng_state(state["rng"]["torch"])
+    if torch.cuda.is_available() and state["rng"].get("cuda") is not None:
+        torch.cuda.set_rng_state_all(state["rng"]["cuda"])
+    return int(state["next_epoch"])
+
+
+def resume_location(value: str) -> str:
+    """Keep remote ClearML URIs intact while normalizing local paths."""
+    return value if "://" in value else str(Path(value))
+
+
 def load_frames_mmap(path: Path) -> np.ndarray:
     """Inflate the large NPZ frame member once into an ignored mmap cache."""
     cache = path.with_suffix(path.suffix + ".frames.npy")
@@ -331,7 +378,23 @@ def train(args, task=None):
         task.connect(metadata)
         logger = task.get_logger()
 
-    for epoch in range(cfg["epochs"]):
+    start_epoch = 0
+    resume_path = args.resume
+    if resume_path:
+        resume_text = resume_location(str(resume_path))
+        if "://" in resume_text:
+            from clearml import StorageManager
+            resume_text = StorageManager.get_local_copy(remote_url=resume_text)
+            if not resume_text:
+                raise RuntimeError(f"ClearML could not retrieve resume checkpoint: {resume_path}")
+        start_epoch = restore_resume_checkpoint(
+            Path(resume_text), model=model, optimizer=optimizer, expected_metadata=metadata
+        )
+        if start_epoch > cfg["epochs"]:
+            raise ValueError("resume checkpoint epoch is beyond configured training epochs")
+        print(json.dumps({"resumed_next_epoch": start_epoch, "checkpoint": str(resume_path)}), flush=True)
+
+    for epoch in range(start_epoch, cfg["epochs"]):
         model.train()
         train_metrics = []
         for step, items in enumerate(train_loader):
@@ -372,6 +435,17 @@ def train(args, task=None):
                 if key != "epoch":
                     logger.report_scalar("loss", key, value, iteration=epoch)
 
+        # Epoch boundaries are durable restart points; this keeps the sampler position
+        # unambiguous while preserving optimizer moments and all random streams.
+        resume_ckpt = outdir / "resume.pt"
+        save_resume_checkpoint(
+            resume_ckpt, model=model, optimizer=optimizer, next_epoch=epoch + 1, metadata=metadata
+        )
+        if task and not task.upload_artifact(
+            "resume", artifact_object=str(resume_ckpt), wait_on_upload=True
+        ):
+            raise RuntimeError("ClearML failed to persist the resumable checkpoint")
+
     ckpt = outdir / f"{args.model}.pt"
     torch.save({"model": model.state_dict(), "metadata": metadata}, ckpt)
     if task:
@@ -396,6 +470,7 @@ def main():
     parser.add_argument("--require-cuda", action="store_true")
     parser.add_argument("--allow-cpu", action="store_true")
     parser.add_argument("--clearml", action="store_true")
+    parser.add_argument("--resume", help="local path or ClearML storage URI to a resume.pt checkpoint")
     task = None
     if "--clearml" in sys.argv or os.environ.get("CLEARML_TASK_ID"):
         try:
