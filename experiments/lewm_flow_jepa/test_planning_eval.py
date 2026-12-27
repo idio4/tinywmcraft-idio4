@@ -5,10 +5,12 @@ import jax
 import numpy as np
 import json
 from pathlib import Path
+import time
 import torch
 
 from goal_heads import GoalHead
-from planning_eval import CategoricalCEM, LatentModelAdapter, oracle_score, run_episode
+from planning_eval import (CategoricalCEM, LatentModelAdapter, action_conditioning_diagnostics,
+                           oracle_score, run_episode)
 from mechanics_eval.scenarios import Engine, catalog
 from train_model import build_model
 
@@ -21,6 +23,20 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(seq.shape, (3,))
         self.assertTrue(np.all((seq >= 0) & (seq < 2)))
         self.assertEqual(score, 3.)
+
+    def test_wallclock_cem_reports_complete_batches_and_overshoot(self):
+        planner = CategoricalCEM(horizon=2, action_count=2, candidates=4,
+                                 iterations=1, seed=7)
+
+        def slow_score(candidates):
+            time.sleep(.012)
+            return candidates.sum(axis=1).astype(float)
+
+        _, _, stats = planner.optimize_with_stats(slow_score, wallclock_budget_seconds=.025)
+        self.assertGreaterEqual(stats["cem_rounds"], 2)
+        self.assertEqual(stats["candidate_evaluations"], 4 * stats["cem_rounds"])
+        self.assertGreaterEqual(stats["planning_seconds"], .025)
+        self.assertAlmostEqual(stats["budget_overshoot_seconds"], stats["planning_seconds"] - .025)
 
     def test_oracle_uses_real_craftax_inventory_for_wood(self):
         engine = Engine()
@@ -54,6 +70,27 @@ class PlannerTests(unittest.TestCase):
             scores = adapter.score(history, [0, 0], candidates, goal_index=0,
                                    num_samples=4, sample_seed=19)
             self.assertEqual(scores.shape, (3,))
+
+    def test_action_diagnostics_measure_do_transition_from_matched_states(self):
+        class StubAdapter:
+            def score(self, histories, incoming_actions, candidates, goal_index, num_samples, sample_seed):
+                return candidates[:, 0].astype(float) / 16
+
+            def score_observation(self, rgb, goal_index):
+                return .9
+
+        engine = Engine()
+        specs = {x.name: x for x in catalog()}
+        args = SimpleNamespace(context=2, horizon=8, samples=4, model_seed=1)
+        adapters = {name: StubAdapter() for name in ("lewm", "flow_jepa")}
+        rows = action_conditioning_diagnostics(engine, specs, [82_000_000], adapters, args)
+        for goal in ("wood", "stone"):
+            do = next(r for r in rows if r["goal"] == goal and r["model"] == "lewm" and r["action"] == 5)
+            noop = next(r for r in rows if r["goal"] == goal and r["model"] == "lewm" and r["action"] == 0)
+            self.assertTrue(do["actual_achievement"])
+            self.assertEqual(do["actual_inventory_delta"], 1)
+            self.assertFalse(noop["actual_achievement"])
+            self.assertGreater(do["predicted_goal_probability"], noop["predicted_goal_probability"])
 
 
 if __name__ == "__main__":

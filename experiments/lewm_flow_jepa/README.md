@@ -51,9 +51,28 @@ Full training writes an atomic `resume.pt` at every completed epoch. It includes
 ## Known gaps to resolve
 
 - The train split has stream and episode IDs; the eval file is pre-windowed and lacks IDs. Do not use it to claim train/eval trajectory independence.
-- Use `data.py` to split complete `(stream, episode)` groups and build windows that do not cross `dones` or `truncated` boundaries. Store the split fingerprint with configs/checkpoints.
-- Existing TinyWMCraft labels are reward/done, not Craftax inventory/achievement state. A separate controlled label set is recorded by the simulator. No hidden state is passed to the frozen world models; simulator inventory is used only as the supervised target.
-- The experiment still needs categorical CEM, oracle planner, paired task harness, CSV output and report.
+- Original public TinyWMCraft pretraining reset seeds and per-episode keys are unavailable, so disjointness between held-out planner seeds and original pretraining trajectories cannot be proven.
+- Goal-head scores and planning quality depend on the separate controlled Craftax fixtures; they do not establish broad goal generalization.
+
+## Paired planning evaluation and diagnostics
+
+`planning_eval.py` runs categorical CEM-MPC with frozen LeWorldModel and Flow-JEPA adapters, plus a Craftax simulator oracle. The fixed-candidate protocol remains available as `--planning-mode equal_candidates` and retains its candidate and round counts. The matched-time protocol uses `--planning-mode wallclock --wallclock-budget-seconds 0.10`. Each planning decision completes whole 64-candidate batches (or the configured candidate count), synchronizes CUDA around completed model score batches, and reports actual time, CEM rounds, candidate evaluations, and budget overshoot. This is a soft time budget: batch completion can exceed the requested budget. The adapter is warmed on a full candidate batch before evaluation timing. LeWorldModel uses one predicted sample; Flow-JEPA uses four, with shared noise across candidates.
+
+The wall-clock output is written to `paired_goal_evaluation_wallclock.csv` and `summary_wallclock.json`; fixed-candidate outputs use `paired_goal_evaluation.csv` and `summary.json`. Both planners use the same held-out Craftax seeds for each goal. A fixed-candidate oracle preflight must solve both goals before the comparison proceeds. Actual episode success is read from the Craftax `COLLECT_WOOD`/`COLLECT_STONE` achievement flags, and episodes stop on success.
+
+Action-conditioning diagnostics compare every first action from the same controlled state, with common simulator randomness for each actual transition. For each model and goal they record predicted goal scores, ranks, DO-versus-NOOP margins, true inventory deltas and achievement flags, and frozen-head predictions on actual next observations. The CSV retains per-seed rows; the JSON summarizes score/rank distributions and head accuracy/Brier reliability. Diagnostic outputs are `action_conditioning_diagnostics.csv` and `action_conditioning_diagnostics.json`.
+
+Example for a worker with the two trained model checkpoints and goal heads:
+
+```sh
+python experiments/lewm_flow_jepa/planning_eval.py \
+  --lewm-checkpoint runs/lewm/lewm.pt \
+  --flow-jepa-checkpoint runs/flow_jepa/flow_jepa.pt \
+  --lewm-head runs/lewm/goal_heads/lewm_goal_head.pt \
+  --flow-jepa-head runs/flow_jepa/goal_heads/flow_jepa_goal_head.pt \
+  --planning-mode wallclock --wallclock-budget-seconds 0.10 \
+  --clearml --require-cuda --out runs/lewm_flow_jepa/planning_eval
+```
 
 ## Replay and separate goal-label collection
 
