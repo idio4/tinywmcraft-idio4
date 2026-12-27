@@ -1,0 +1,5 @@
+# Install into the CUDA PyTorch worker image. Craftax/JAX run on CPU; Torch
+# uses the image-provided CUDA runtime and GPU.
+-r requirements.txt
+craftax==1.5.0
+jax==0.10.1
