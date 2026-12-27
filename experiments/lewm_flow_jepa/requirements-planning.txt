@@ -1,5 +1,6 @@
-# Install into the CUDA PyTorch worker image. Craftax/JAX run on CPU; Torch
-# uses the image-provided CUDA runtime and GPU.
--r requirements.txt
+# CUDA PyTorch is supplied by the worker image; JAX runs on CPU.
+einops==0.8.1
+numpy>=2.0
+clearml>=1.16
 craftax==1.5.0
 jax==0.10.1
