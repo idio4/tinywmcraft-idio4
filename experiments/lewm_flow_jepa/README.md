@@ -71,14 +71,14 @@ Smoke collection (4 × 50 frames) succeeded with 2/2 wood episodes and 2/2 stone
 
 ## Goal head probes
 
-`goal_heads.py` loads a trained world-model checkpoint, freezes it, and fits the same small two-output head to predict whether wood and stone inventory counts are nonzero. The labeled episodes are split by episode, stratified by wood/stone task, before latent extraction. It reports accuracy on held-out actual frame embeddings and on held-out predicted latent trajectories. LeWorldModel is rolled recursively; Flow-JEPA futures are sampled four times and their head probabilities are averaged. Run once per full checkpoint:
+`goal_heads.py` loads a trained world-model checkpoint, freezes it, and fits the same small two-output head to predict whether wood and stone inventory counts are nonzero. The labeled episodes are split by episode, stratified by wood/stone task, before latent extraction. It reports accuracy on held-out actual frame embeddings and on held-out predicted latent trajectories. LeWorldModel is rolled recursively; each prediction uses the incoming action for the second context frame followed by the future actions. Flow-JEPA receives only the eight future actions, samples four futures, and averages their head probabilities. The label archive is staged at `s3://10.90.120.109:9443/lab-temp/Datasets/private/craftax/tinywmcraft-jepa-goal-labels/v1/labeled_goals.npz`. Checkpoint and data arguments accept local paths or `s3://` URIs:
 
 ```sh
-python experiments/lewm_flow_jepa/goal_heads.py --model lewm --checkpoint runs/lewm/lewm.pt --out runs/lewm/goal_heads
-python experiments/lewm_flow_jepa/goal_heads.py --model flow_jepa --checkpoint runs/flow_jepa/flow_jepa.pt --out runs/flow_jepa/goal_heads
+python experiments/lewm_flow_jepa/goal_heads.py --model lewm --checkpoint runs/lewm/lewm.pt --data data/labeled_goals.npz --out runs/lewm/goal_heads
+python experiments/lewm_flow_jepa/goal_heads.py --model flow_jepa --checkpoint runs/flow_jepa/flow_jepa.pt --data data/labeled_goals.npz --out runs/flow_jepa/goal_heads
 ```
 
-The supervised labels come from the separate controlled fixtures, so this measures probe fit and transfer on those task episodes. It is not broad goal generalization. Smoke checkpoints should only be used to validate the code path, not to report scientific accuracy.
+For worker runs, add `--clearml --require-cuda`. Both models use the same head architecture, seed, episode split, training labels and predicted rollout-start selection. Metrics include total and per-target accuracy, positive/negative counts, and positive/negative recall. The supervised labels come from separate controlled fixtures, so this measures probe fit and transfer on those task episodes. It is not broad goal generalization. Smoke checkpoints should only be used to validate the code path, not to report scientific accuracy.
 
 ## Dataset inspection
 

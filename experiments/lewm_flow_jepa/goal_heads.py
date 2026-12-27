@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -53,6 +54,17 @@ def batch_encode(model, frames, device):
     return torch.cat(result)
 
 
+def rollout_action_windows(actions, history_size: int, horizon: int):
+    """Split aligned context/future actions for each prediction step."""
+    actions = np.asarray(actions)
+    expected = history_size + horizon - 1
+    if actions.shape[-1] != expected:
+        raise ValueError(f"expected {expected} aligned actions, got {actions.shape[-1]}")
+    lewm = [actions[..., start:start + history_size] for start in range(horizon)]
+    flow = actions[..., history_size - 1:history_size - 1 + horizon]
+    return lewm, flow
+
+
 def predict_rollout(model, model_name, context_pixels, actions, cfg, device, samples=4):
     """Return predicted latent sequences (samples, horizon, latent)."""
     import torch
@@ -60,7 +72,9 @@ def predict_rollout(model, model_name, context_pixels, actions, cfg, device, sam
 
     h, horizon = cfg["history_size"], cfg["planning_horizon"]
     pixels = torch.as_tensor(context_pixels, device=device).permute(0, 3, 1, 2).unsqueeze(0).unsqueeze(1)
-    a = torch.as_tensor(actions, device=device, dtype=torch.long)
+    lewm_windows, flow_actions = rollout_action_windows(actions, h, horizon)
+    selected = flow_actions if model_name == "flow_jepa" else np.asarray(actions)
+    a = torch.as_tensor(selected, device=device, dtype=torch.long)
     onehot = F.one_hot(a, cfg["action_count"]).float().unsqueeze(0)
     with torch.no_grad():
         ctx = model.encode({"pixels": pixels[:, 0]})["emb"]
@@ -72,14 +86,12 @@ def predict_rollout(model, model_name, context_pixels, actions, cfg, device, sam
             futures = model.predict(hist, acts, horizon=horizon)
             return futures.squeeze(2).cpu()
         ctx = ctx.expand(samples, -1, -1).clone()
-        acts = model.action_encoder(onehot.expand(samples, -1, -1))
         predicted = []
         for step in range(horizon):
-            current_actions = torch.cat((acts[:, :h], acts[:, h:h + step]), dim=1)
-            # Each recursive call uses the actions aligned with its latent history.
-            n = current_actions.shape[1]
-            start = max(0, n - h)
-            next_latent = model.predict(ctx[:, -h:], current_actions[:, start:])[:, -1]
+            aligned = torch.as_tensor(lewm_windows[step], device=device, dtype=torch.long)
+            aligned = F.one_hot(aligned, cfg["action_count"]).float().expand(samples, -1, -1)
+            aligned = model.action_encoder(aligned)
+            next_latent = model.predict(ctx[:, -h:], aligned)[:, -1]
             ctx = torch.cat((ctx, next_latent[:, None]), dim=1)
             predicted.append(next_latent)
         return torch.stack(predicted, dim=1).cpu()
@@ -91,23 +103,50 @@ def metrics(logits, targets):
 
     pred = logits >= 0
     truth = targets.bool()
-    return {
+    result = {
         "bce": float(F.binary_cross_entropy_with_logits(logits, targets.float())),
         "accuracy": float((pred == truth).float().mean()),
-        "wood_accuracy": float((pred[:, 0] == truth[:, 0]).float().mean()),
-        "stone_accuracy": float((pred[:, 1] == truth[:, 1]).float().mean()),
         "examples": int(targets.shape[0]),
     }
+    for column, name in enumerate(("wood", "stone")):
+        positives = truth[:, column]
+        negatives = ~positives
+        result[f"{name}_positive_count"] = int(positives.sum())
+        result[f"{name}_negative_count"] = int(negatives.sum())
+        result[f"{name}_positive_recall"] = (
+            float(pred[positives, column].float().mean()) if bool(positives.any()) else None
+        )
+        result[f"{name}_negative_recall"] = (
+            float((~pred[negatives, column]).float().mean()) if bool(negatives.any()) else None
+        )
+        result[f"{name}_accuracy"] = float((pred[:, column] == truth[:, column]).float().mean())
+    return result
 
 
-def run(model_name: str, checkpoint: Path, data: Path, config: Path, out: Path,
+def local_copy(path: str | Path) -> Path:
+    value = str(path)
+    if "://" not in value:
+        return Path(value)
+    from clearml import StorageManager
+    result = StorageManager.get_local_copy(remote_url=value)
+    if not result:
+        raise RuntimeError(f"ClearML could not retrieve {value}")
+    return Path(result)
+
+
+def run(model_name: str, checkpoint: str | Path, data: str | Path, config: Path, out: Path,
         epochs: int = 80, seed: int = 90210, val_fraction: float = .2,
-        predicted_samples: int = 4, max_rollout_starts: int | None = None):
+        predicted_samples: int = 4, max_rollout_starts: int | None = None, task=None,
+        require_cuda: bool = False):
     import torch
     from torch.nn import functional as F
 
     torch.manual_seed(seed)
-    ckpt = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    checkpoint_path = local_copy(checkpoint)
+    data_path = local_copy(data)
+    ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    if ckpt.get("metadata", {}).get("model") != model_name:
+        raise ValueError(f"checkpoint model {ckpt.get('metadata', {}).get('model')!r} does not match {model_name!r}")
     model_cfg = ckpt["metadata"]["config"]
     requested_cfg = json.loads(config.read_text())
     shape_keys = ("history_size", "planning_horizon", "image_size", "patch_size",
@@ -119,17 +158,20 @@ def run(model_name: str, checkpoint: Path, data: Path, config: Path, out: Path,
         raise ValueError(f"goal-head config differs from checkpoint architecture: {mismatches}")
     cfg = model_cfg
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if require_cuda and device.type != "cuda":
+        raise RuntimeError("CUDA was required for goal-head training, but it is unavailable")
     model = build_model(model_name, cfg).to(device)
     model.load_state_dict(ckpt["model"])
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
 
-    with np.load(data, allow_pickle=False) as z:
+    with np.load(data_path, allow_pickle=False) as z:
         frames = z["frames"]
         inventory = z["inventory"]
         names = [str(x) for x in z["inventory_names"].tolist()]
         goals = z["goal"].astype(int)
+        actions_all = z["actions"]
     targets = np.stack((inventory[:, :, names.index("wood")] > 0,
                         inventory[:, :, names.index("stone")] > 0), axis=-1).astype(np.float32)
     train_eps, val_eps = episode_split(goals, seed, val_fraction)
@@ -156,17 +198,17 @@ def run(model_name: str, checkpoint: Path, data: Path, config: Path, out: Path,
 
     # Evaluate each held-out episode from a 2-frame context, with 8 future actions.
     pred_logits, pred_targets = [], []
-    starts = [(int(ep), int(t)) for ep in val_eps for t in range(len(frames[ep]) - cfg["history_size"] - cfg["planning_horizon"])]
+    h, horizon = cfg["history_size"], cfg["planning_horizon"]
+    starts = [(int(ep), int(t)) for ep in val_eps for t in range(len(frames[ep]) - h - horizon)]
     rng = np.random.default_rng(seed + 1)
     rng.shuffle(starts)
     if max_rollout_starts is not None:
         starts = starts[:max_rollout_starts]
-    actions_all = np.load(data, allow_pickle=False)["actions"]
     for ep, t in starts:
-        context = frames[ep, t:t + cfg["history_size"]]
-        # Collection stores incoming action at index i; transitions from context's
-        # final frame use the actions at t+history_size through t+history_size+horizon-1.
-        a = actions_all[ep, t + cfg["history_size"]:t + cfg["history_size"] + cfg["planning_horizon"]]
+        context = frames[ep, t:t + h]
+        # Include the action into the last context frame, then all future actions.
+        # For H=2, indices t+1 through t+9 align two context states to 8 outputs.
+        a = actions_all[ep, t + 1:t + h + horizon]
         future = predict_rollout(model, model_name, context, a, cfg, device, predicted_samples)
         # Apply the same frozen head to all sampled latent paths, then average probabilities.
         with torch.no_grad():
@@ -175,7 +217,7 @@ def run(model_name: str, checkpoint: Path, data: Path, config: Path, out: Path,
             )
             probs = torch.sigmoid(logits).mean(0)
         pred_logits.append(torch.logit(probs.clamp(1e-6, 1 - 1e-6)).cpu())
-        pred_targets.append(torch.as_tensor(targets[ep, t + cfg["history_size"]:t + cfg["history_size"] + cfg["planning_horizon"]]))
+        pred_targets.append(torch.as_tensor(targets[ep, t + h:t + h + horizon]))
     pred_logits_t = torch.cat(pred_logits)
     pred_targets_t = torch.cat(pred_targets)
     predicted_metrics = metrics(pred_logits_t, pred_targets_t)
@@ -183,7 +225,10 @@ def run(model_name: str, checkpoint: Path, data: Path, config: Path, out: Path,
     out.mkdir(parents=True, exist_ok=True)
     torch.save({"head": head.state_dict(), "target_names": ["wood_present", "stone_present"],
                 "model": model_name, "seed": seed, "train_episode_ids": train_eps.tolist(),
-                "validation_episode_ids": val_eps.tolist(), "world_model_checkpoint": str(checkpoint)},
+                "validation_episode_ids": val_eps.tolist(), "world_model_checkpoint": str(checkpoint),
+                "epochs": epochs, "validation_fraction": val_fraction,
+                "predicted_samples": predicted_samples, "rollout_starts": len(starts),
+                "head_architecture": "LayerNorm -> Linear(64) -> GELU -> Linear(2)"},
                out / f"{model_name}_goal_head.pt")
     result = {"model": model_name, "world_model_checkpoint": str(checkpoint),
               "train_episodes": train_eps.tolist(), "validation_episodes": val_eps.tolist(),
@@ -192,22 +237,50 @@ def run(model_name: str, checkpoint: Path, data: Path, config: Path, out: Path,
               "predicted_samples_per_start": predicted_samples, "rollout_starts": len(starts),
               "seed": seed, "head_architecture": "LayerNorm -> Linear(64) -> GELU -> Linear(2)"}
     (out / f"{model_name}_goal_head_metrics.json").write_text(json.dumps(result, indent=2) + "\n")
+    if task:
+        for key, value in (("goal_head", str(out / f"{model_name}_goal_head.pt")),
+                           ("goal_head_metrics", str(out / f"{model_name}_goal_head_metrics.json"))):
+            if not task.upload_artifact(key, artifact_object=value, wait_on_upload=True):
+                raise RuntimeError(f"ClearML failed to upload {key}")
+        logger = task.get_logger()
+        for split_name, split_metrics in (("actual_latent_validation", actual_metrics),
+                                          ("predicted_latent_trajectory_validation", predicted_metrics)):
+            for key, value in split_metrics.items():
+                if isinstance(value, (int, float)):
+                    logger.report_scalar(split_name, key, value, iteration=0)
+        task.close()
     return result
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--model", choices=("lewm", "flow_jepa"), required=True)
-    p.add_argument("--checkpoint", type=Path, required=True)
-    p.add_argument("--data", type=Path, default=Path("data/labeled_goals.npz"))
+    p.add_argument("--checkpoint", required=True)
+    p.add_argument("--data", default="data/labeled_goals.npz")
     p.add_argument("--config", type=Path, default=HERE / "shared_config.json")
     p.add_argument("--out", type=Path, default=Path("runs/lewm_flow_jepa/goal_heads"))
     p.add_argument("--epochs", type=int, default=80)
     p.add_argument("--seed", type=int, default=90210)
     p.add_argument("--max-rollout-starts", type=int)
+    p.add_argument("--predicted-samples", type=int, default=4)
+    p.add_argument("--require-cuda", action="store_true")
+    p.add_argument("--allow-cpu", action="store_true")
+    p.add_argument("--clearml", action="store_true")
+    task = None
+    if "--clearml" in sys.argv or os.environ.get("CLEARML_TASK_ID"):
+        from clearml import Task
+        task = Task.init(
+            project_name="Craftax JEPA",
+            task_name="craftax-goal-head",
+            reuse_last_task_id=bool(os.environ.get("CLEARML_TASK_ID")),
+            auto_connect_frameworks=False,
+            auto_connect_arg_parser=True,
+        )
     a = p.parse_args()
     print(json.dumps(run(a.model, a.checkpoint, a.data, a.config, a.out, epochs=a.epochs,
-                         seed=a.seed, max_rollout_starts=a.max_rollout_starts), indent=2))
+                         seed=a.seed, max_rollout_starts=a.max_rollout_starts,
+                         predicted_samples=a.predicted_samples, task=task,
+                         require_cuda=a.require_cuda or (task is not None and not a.allow_cpu)), indent=2))
 
 
 if __name__ == "__main__":
