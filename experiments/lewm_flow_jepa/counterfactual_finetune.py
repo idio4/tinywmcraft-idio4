@@ -75,6 +75,11 @@ def collect_counterfactuals(per_case: int, seed_base: int, horizon: int = 8):
             records.append({"episode": episode, "goal": goal, "scenario": name, "seed": seed,
                             "facing": direction, "expected_do_success": name in ("gather_wood", "gather_stone")})
             episode += 1
+            interval = max(1, per_case // 4)
+            if i == 0 or (i + 1) % interval == 0 or i + 1 == per_case:
+                print(json.dumps({"phase": "counterfactual_collection", "scenario": name,
+                                  "completed": i + 1, "total": per_case,
+                                  "branches": episode * 17}), flush=True)
     train_hashes = {hashlib.sha256(frame.tobytes()).digest() for frame in contexts.reshape(-1, 63, 63, 3)}
     branch_hashes = {hashlib.sha256(frame.tobytes()).digest() for frame in branches.reshape(-1, 63, 63, 3)}
     report = {"contexts": count, "branch_frames": int(count * 17 * horizon),
@@ -207,6 +212,9 @@ def fit_arm(model_name, initial, model_cfg, ctx, target, labels, out, *, use_aux
                          "initial_native_grad_norm": float(native_norm),
                          "initial_aux_grad_norm": float(aux_norm),
                          "scaled_aux_to_native_grad_ratio": scaled_ratio})
+            print(json.dumps({"phase": "counterfactual_finetune", "model": model_name,
+                              "arm": "auxiliary" if use_aux else "counterfactual_only",
+                              **logs[-1]}), flush=True)
     checkpoint = {"model": model.state_dict(), "metadata": {"model": model_name,
                   "config": model_cfg, "counterfactual_variant": "auxiliary" if use_aux else "counterfactual_only",
                   "updates": steps, "aux_weight": aux_weight, "encoder_projector_frozen": True}}
