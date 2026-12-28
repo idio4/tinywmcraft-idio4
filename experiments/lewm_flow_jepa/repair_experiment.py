@@ -222,7 +222,7 @@ def main():
     # Same held-out planner seeds and CEM budget for old mean scoring and the
     # proposed first-step score. The latter is a testable change, not assumed
     # to be better. Save both runs and their raw per-seed rows.
-    reductions = () if args.skip_planner else ("mean", "first")
+    reductions = () if args.skip_planner or args.planner_episodes <= 0 else ("mean", "first")
     for reduction in reductions:
         planner_args = SimpleNamespace(
             episodes=args.planner_episodes, planning_mode="equal_candidates",
