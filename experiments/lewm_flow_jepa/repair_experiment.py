@@ -220,6 +220,10 @@ def main():
     p.add_argument("--skip-planner", action="store_true")
     p.add_argument("--require-cuda", action="store_true")
     args = p.parse_args()
+    import torch
+    args.require_cuda = args.require_cuda or bool(os.environ.get("CLEARML_TASK_ID"))
+    print(json.dumps({"device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
+                      "require_cuda": args.require_cuda}), flush=True)
     args.out.mkdir(parents=True, exist_ok=True)
     dataset_path = args.out / "labeled_goals_diverse.npz"
     report = collect(dataset_path, episodes=100, frames_per_episode=100,
