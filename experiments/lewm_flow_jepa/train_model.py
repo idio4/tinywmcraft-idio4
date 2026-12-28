@@ -340,7 +340,10 @@ def train(args, task=None):
     train_data = WindowDataset(data_path, args.model, cfg, "train")
     val_data = WindowDataset(data_path, args.model, cfg, "val")
     train_ids = list(range(len(train_data)))
-    val_ids = list(range(len(val_data)))
+    # Validation archives preserve stream order. Permute once with a separate
+    # deterministic RNG so a truncated validation pass doesn't inspect only
+    # the earliest streams/episodes on every epoch.
+    val_ids = np.random.default_rng(cfg["split_seed"] + 17_321).permutation(len(val_data)).tolist()
     if args.smoke:
         train_ids = train_ids[: min(len(train_ids), 32)]
         val_ids = val_ids[: min(len(val_ids), 8)]

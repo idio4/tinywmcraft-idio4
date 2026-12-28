@@ -67,13 +67,16 @@ class PlannerTests(unittest.TestCase):
             adapter = LatentModelAdapter(name, model, head, cfg, torch.device("cpu"))
             paths = adapter.predict(history, [0, 0], candidates, num_samples=4, sample_seed=19)
             self.assertEqual(tuple(paths.shape), (3, 4, cfg["planning_horizon"], cfg["latent_dim"]))
-            scores = adapter.score(history, [0, 0], candidates, goal_index=0,
-                                   num_samples=4, sample_seed=19)
-            self.assertEqual(scores.shape, (3,))
+            for reduction in ("mean", "first", "final", "max", "discounted"):
+                scores = adapter.score(history, [0, 0], candidates, goal_index=0,
+                                       num_samples=4, sample_seed=19,
+                                       score_reduction=reduction)
+                self.assertEqual(scores.shape, (3,))
 
     def test_action_diagnostics_measure_do_transition_from_matched_states(self):
         class StubAdapter:
-            def score(self, histories, incoming_actions, candidates, goal_index, num_samples, sample_seed):
+            def score(self, histories, incoming_actions, candidates, goal_index, num_samples, sample_seed,
+                      **kwargs):
                 return candidates[:, 0].astype(float) / 16
 
             def score_observation(self, rgb, goal_index):

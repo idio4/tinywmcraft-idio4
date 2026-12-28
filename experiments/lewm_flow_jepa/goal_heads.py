@@ -20,15 +20,17 @@ if str(HERE) not in sys.path:
 from train_model import build_model, load_config
 
 
-def episode_split(goals: np.ndarray, seed: int, val_fraction: float):
+def episode_split(goals: np.ndarray, seed: int, val_fraction: float, groups=None):
     rng = np.random.default_rng(seed)
     train, val = [], []
+    groups = np.arange(len(goals)) if groups is None else np.asarray(groups)
     for goal in np.unique(goals):
-        ids = np.flatnonzero(goals == goal)
-        rng.shuffle(ids)
-        n = max(1, round(len(ids) * val_fraction))
-        val.extend(ids[:n].tolist())
-        train.extend(ids[n:].tolist())
+        group_ids = np.unique(groups[goals == goal])
+        rng.shuffle(group_ids)
+        n = max(1, round(len(group_ids) * val_fraction))
+        val_groups = set(group_ids[:n].tolist())
+        val.extend(np.flatnonzero((goals == goal) & np.isin(groups, list(val_groups))).tolist())
+        train.extend(np.flatnonzero((goals == goal) & ~np.isin(groups, list(val_groups))).tolist())
     return np.asarray(sorted(train)), np.asarray(sorted(val))
 
 
@@ -171,10 +173,11 @@ def run(model_name: str, checkpoint: str | Path, data: str | Path, config: Path,
         inventory = z["inventory"]
         names = [str(x) for x in z["inventory_names"].tolist()]
         goals = z["goal"].astype(int)
+        groups = z["pair_ids"] if "pair_ids" in z.files else None
         actions_all = z["actions"]
     targets = np.stack((inventory[:, :, names.index("wood")] > 0,
                         inventory[:, :, names.index("stone")] > 0), axis=-1).astype(np.float32)
-    train_eps, val_eps = episode_split(goals, seed, val_fraction)
+    train_eps, val_eps = episode_split(goals, seed, val_fraction, groups)
     latent_rows = []
     for ep in range(len(frames)):
         emb = batch_encode(model, frames[ep:ep + 1], device)[0]

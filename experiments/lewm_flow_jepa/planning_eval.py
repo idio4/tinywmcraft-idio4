@@ -156,7 +156,7 @@ class LatentModelAdapter:
             return pred.reshape(n, num_samples, horizon, -1)
 
     def score(self, histories, incoming_actions, candidates, goal_index, num_samples=4,
-              sample_seed=0):
+              sample_seed=0, score_reduction="mean"):
         import torch
         if self.model_name == "lewm":
             num_samples = 1
@@ -165,7 +165,25 @@ class LatentModelAdapter:
             latent = trajectories.reshape(-1, trajectories.shape[-1])
             logits = self.goal_head(latent)[:, goal_index]
             probs = torch.sigmoid(logits).reshape(len(candidates), num_samples, self.cfg["planning_horizon"])
-        return probs.mean(dim=(1, 2)).cpu().numpy()
+        # Keep the original mean as the default. It averages away an early
+        # successful transition when later imagined states drift. The other
+        # reductions are diagnostic/planning ablations over the same rollout.
+        if score_reduction == "mean":
+            scores = probs.mean(dim=(1, 2))
+        elif score_reduction == "first":
+            scores = probs[:, :, 0].mean(dim=1)
+        elif score_reduction == "final":
+            scores = probs[:, :, -1].mean(dim=1)
+        elif score_reduction == "max":
+            scores = probs.amax(dim=2).mean(dim=1)
+        elif score_reduction == "discounted":
+            discount = torch.arange(probs.shape[2], device=probs.device, dtype=probs.dtype)
+            weights = torch.pow(0.8, discount)
+            weights = weights / weights.sum()
+            scores = (probs.mean(dim=1) * weights).sum(dim=1)
+        else:
+            raise ValueError(f"unknown score reduction {score_reduction!r}")
+        return scores.cpu().numpy()
 
     def score_observation(self, rgb, goal_index):
         """Classify one actual rendered observation with the frozen goal head."""
@@ -273,7 +291,8 @@ def run_episode(engine, spec, seed, goal, planner_type, args, adapter=None, mode
         else:
             score_fn = lambda candidates: adapter.score(history, hist_actions, candidates,
                                                         goal_index, args.samples,
-                                                        sample_seed=model_seed + step)
+                                                        sample_seed=model_seed + step,
+                                                        score_reduction=getattr(args, "score_reduction", "mean"))
         budget = args.wallclock_budget_seconds if planning_mode == "wallclock" else None
         synchronize = None
         if adapter is not None and adapter.device.type == "cuda":
@@ -381,7 +400,8 @@ def action_conditioning_diagnostics(engine, specs, seeds, adapters, args):
                 })
             for model_name, adapter in adapters.items():
                 scores = adapter.score(history, incoming_actions, sequences, goal_index, args.samples,
-                                       sample_seed=args.model_seed + seed)
+                                       sample_seed=args.model_seed + seed,
+                                       score_reduction=getattr(args, "score_reduction", "mean"))
                 ranks = np.asarray([1 + int(np.sum(scores > value)) for value in scores], dtype=np.int64)
                 for action, score, rank, transition in zip(actions, scores, ranks, transitions):
                     actual_head_score = adapter.score_observation(transition["frame"], goal_index)
@@ -586,6 +606,7 @@ def evaluate(args, task=None):
     summary_path.write_text(json.dumps({
         "settings": vars(args),
         "planning_mode": args.planning_mode,
+        "score_reduction": getattr(args, "score_reduction", "mean"),
         "wallclock_budget_is_soft": args.planning_mode == "wallclock",
         "wallclock_budget_seconds_per_decision": args.wallclock_budget_seconds if args.planning_mode == "wallclock" else None,
         "fixed_candidate_count_and_rounds": [args.candidates, args.iterations],
@@ -657,6 +678,8 @@ def main():
     p.add_argument("--elite-fraction", type=float, default=.125)
     p.add_argument("--alpha", type=float, default=.25)
     p.add_argument("--samples", type=int, default=4)
+    p.add_argument("--score-reduction", choices=("mean", "first", "final", "max", "discounted"),
+                   default="mean")
     p.add_argument("--planning-mode", choices=("equal_candidates", "wallclock"), default="equal_candidates")
     p.add_argument("--wallclock-budget-seconds", type=float, default=.10)
     p.add_argument("--oracle-min-success-rate", type=float, default=1.0)
