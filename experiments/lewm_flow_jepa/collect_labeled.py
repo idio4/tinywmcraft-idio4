@@ -29,16 +29,8 @@ from mechanics_eval.scenarios import Engine, catalog, u8
 def split_rgb_overlap(frames: np.ndarray, goals: np.ndarray, seed: int = 90210,
                       val_fraction: float = .2, groups=None) -> dict:
     """Count exact RGB duplicates across the same goal-stratified episode split as goal_heads."""
-    rng = np.random.default_rng(seed)
-    train_eps, val_eps = [], []
-    groups = np.arange(len(goals)) if groups is None else np.asarray(groups)
-    for goal_id in np.unique(goals):
-        group_ids = np.unique(groups[goals == goal_id])
-        rng.shuffle(group_ids)
-        n_val = max(1, round(len(group_ids) * val_fraction))
-        val_groups = set(group_ids[:n_val].tolist())
-        val_eps.extend(np.flatnonzero((goals == goal_id) & np.isin(groups, list(val_groups))).tolist())
-        train_eps.extend(np.flatnonzero((goals == goal_id) & ~np.isin(groups, list(val_groups))).tolist())
+    from goal_heads import episode_split
+    train_eps, val_eps = episode_split(goals, seed, val_fraction, groups)
 
     def hashes(ids):
         return {hashlib.sha256(frame.tobytes()).digest() for ep in ids for frame in frames[ep]}

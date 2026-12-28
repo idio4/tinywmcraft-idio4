@@ -10,12 +10,22 @@ import torch
 
 from goal_heads import GoalHead
 from planning_eval import (CategoricalCEM, LatentModelAdapter, action_conditioning_diagnostics,
-                           oracle_score, run_episode)
+                           oracle_score, reduce_goal_probabilities, run_episode)
 from mechanics_eval.scenarios import Engine, catalog
 from train_model import build_model
 
 
 class PlannerTests(unittest.TestCase):
+    def test_goal_score_reductions_preserve_expected_step_behavior(self):
+        probs = torch.tensor([[[.9, .1, .1], [.7, .3, .1]],
+                              [[.2, .4, .8], [.4, .6, .6]]])
+        self.assertTrue(torch.allclose(reduce_goal_probabilities(probs, "first"), torch.tensor([.8, .3])))
+        self.assertTrue(torch.allclose(reduce_goal_probabilities(probs, "final"), torch.tensor([.1, .7])))
+        self.assertTrue(torch.allclose(reduce_goal_probabilities(probs, "max"), torch.tensor([.8, .7])))
+        self.assertTrue(torch.allclose(reduce_goal_probabilities(probs, "mean"), probs.mean((1, 2))))
+        with self.assertRaises(ValueError):
+            reduce_goal_probabilities(probs, "unknown")
+
     def test_cem_returns_finite_sequence_with_shared_shape(self):
         planner = CategoricalCEM(horizon=3, action_count=2, candidates=16,
                                  iterations=3, seed=7)

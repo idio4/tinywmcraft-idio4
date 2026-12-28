@@ -28,6 +28,27 @@ class LabeledCollectionTests(unittest.TestCase):
                 self.assertEqual(data["health"].shape, (4, 40))
                 self.assertEqual(data["achievements"].shape, (4, 40, 22))
 
+    def test_paired_diverse_collection_has_counterfactuals_and_no_split_overlap(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "paired.npz"
+            report = collect(path, episodes=8, frames_per_episode=40, seed=61023,
+                             diverse_background=True)
+            self.assertTrue(report["paired_same_tick_do_noop_controls"])
+            self.assertEqual(report["event_frame_range"], [2, 2])
+            self.assertEqual(report["episode_split_rgb_overlap"]["exact_rgb_overlap_frames"], 0)
+            with np.load(path, allow_pickle=False) as data:
+                names = data["inventory_names"].tolist()
+                for do_ep, noop_ep, item in ((0, 1, "wood"), (2, 3, "stone"),
+                                             (4, 5, "wood"), (6, 7, "stone")):
+                    self.assertEqual(data["pair_ids"][do_ep], data["pair_ids"][noop_ep])
+                    self.assertEqual(data["frames"][do_ep, 0].tolist(), data["frames"][noop_ep, 0].tolist())
+                    event = int(data["event_frame"][do_ep])
+                    self.assertEqual(data["actions"][do_ep, event], 5)
+                    self.assertEqual(data["actions"][noop_ep, event], 0)
+                    field = names.index(item)
+                    self.assertEqual(data["inventory"][do_ep, event, field], 1)
+                    self.assertEqual(data["inventory"][noop_ep, event, field], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

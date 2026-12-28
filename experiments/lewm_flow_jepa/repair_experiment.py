@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
+ROOT = HERE.parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 if str(ROOT) not in sys.path:
@@ -41,8 +41,12 @@ def paired_latent_diagnostics(checkpoints, heads, config, out, require_cuda=Fals
     for model_name, checkpoint in checkpoints.items():
         adapters[model_name] = load_adapter(model_name, checkpoint, heads[model_name], config, device)
 
-    rows = []
-    for goal, scenario in (("wood", "gather_wood"), ("stone", "gather_stone")):
+    rows, horizon_rows = [], []
+    controls = (("wood", "gather_wood", "successful"),
+                ("wood", "gather_empty", "failed"),
+                ("stone", "gather_stone", "successful"),
+                ("stone", "gather_stone_no_tool", "failed"))
+    for goal, scenario, control in controls:
         for idx in range(count):
             seed = 91_000_000 + idx
             state = engine.construct(specs[scenario], seed, context=2)
@@ -65,6 +69,8 @@ def paired_latent_diagnostics(checkpoints, heads, config, out, require_cuda=Fals
             for action in (5, 0):
                 _, nxt, _, _, _ = engine.step(transition_key, base, action)
                 actual.append(u8(engine.render(nxt)))
+            base_count = int(getattr(base.inventory, goal))
+            do_count = int(getattr(engine.step(transition_key, base, 5)[1].inventory, goal))
             seq = np.zeros((2, cfg["planning_horizon"]), np.int64)
             seq[:, 0] = [5, 0]
             history = np.stack((frame0, frame1))
@@ -82,24 +88,46 @@ def paired_latent_diagnostics(checkpoints, heads, config, out, require_cuda=Fals
                 d_do, d_noop = torch.linalg.vector_norm(p_do-z_do), torch.linalg.vector_norm(p_do-z_noop)
                 real_delta, predicted_delta = z_do-z_noop, p_do-p_noop
                 cosine = torch.nn.functional.cosine_similarity(predicted_delta[None], real_delta[None]).item()
-                rows.append({"goal": goal, "seed": seed, "model": model_name,
+                rows.append({"goal": goal, "control": control, "seed": seed, "model": model_name,
+                             "actual_do_inventory_delta": do_count - base_count,
                              "pred_do_closer_to_real_do": bool(d_do < d_noop),
                              "pred_do_to_real_do_l2": float(d_do),
                              "pred_do_to_real_noop_l2": float(d_noop),
                              "real_action_delta_l2": float(torch.linalg.vector_norm(real_delta)),
                              "predicted_action_delta_l2": float(torch.linalg.vector_norm(predicted_delta)),
                              "action_delta_cosine": cosine})
+                for step in range(pred.shape[2]):
+                    delta = torch.linalg.vector_norm(pred[0, :, step].mean(dim=0) - pred[1, :, step].mean(dim=0))
+                    horizon_rows.append({"goal": goal, "control": control, "seed": seed,
+                                         "model": model_name, "predicted_horizon_step": step + 1,
+                                         "predicted_do_noop_latent_delta_l2": float(delta)})
     out.mkdir(parents=True, exist_ok=True)
     path = out / "paired_latent_diagnostics.csv"
     with path.open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0])); writer.writeheader(); writer.writerows(rows)
+    horizon_path = out / "paired_latent_horizon.csv"
+    with horizon_path.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(horizon_rows[0])); writer.writeheader(); writer.writerows(horizon_rows)
     summary = {}
     for model in checkpoints:
         selected = [r for r in rows if r["model"] == model]
-        summary[model] = {"pred_do_closer_to_real_do_rate": float(np.mean([r["pred_do_closer_to_real_do"] for r in selected])),
-                          "mean_action_delta_cosine": float(np.mean([r["action_delta_cosine"] for r in selected])),
-                          "mean_real_action_delta_l2": float(np.mean([r["real_action_delta_l2"] for r in selected])),
-                          "mean_predicted_action_delta_l2": float(np.mean([r["predicted_action_delta_l2"] for r in selected]))}
+        successful = [r for r in selected if r["control"] == "successful"]
+        failed = [r for r in selected if r["control"] == "failed"]
+        summary[model] = {
+            "successful_collection_controls": {
+                "pred_do_closer_to_real_do_rate": float(np.mean([r["pred_do_closer_to_real_do"] for r in successful])),
+                "mean_action_delta_cosine": float(np.mean([r["action_delta_cosine"] for r in successful])),
+                "mean_real_action_delta_l2": float(np.mean([r["real_action_delta_l2"] for r in successful])),
+                "mean_predicted_action_delta_l2": float(np.mean([r["predicted_action_delta_l2"] for r in successful]))},
+            "failed_do_controls": {
+                "mean_real_action_delta_l2": float(np.mean([r["real_action_delta_l2"] for r in failed])),
+                "mean_predicted_action_delta_l2": float(np.mean([r["predicted_action_delta_l2"] for r in failed]))},
+            "horizon_mean_action_delta_l2": {
+                control: {str(step): float(np.mean([r["predicted_do_noop_latent_delta_l2"] for r in horizon_rows
+                                                    if r["model"] == model and r["control"] == control
+                                                    and r["predicted_horizon_step"] == step]))
+                          for step in range(1, cfg["planning_horizon"] + 1)}
+                for control in ("successful", "failed")}}
     (out / "paired_latent_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 
@@ -249,6 +277,8 @@ def main():
         task.upload_artifact("paired_latent_summary", artifact_object=str(args.out / "paired_latent_summary.json"),
                              wait_on_upload=True)
         task.upload_artifact("paired_latent_rows", artifact_object=str(args.out / "paired_latent_diagnostics.csv"),
+                             wait_on_upload=True)
+        task.upload_artifact("paired_latent_horizon", artifact_object=str(args.out / "paired_latent_horizon.csv"),
                              wait_on_upload=True)
         for model_name in checkpoints:
             task.upload_artifact(f"{model_name}_goal_head",

@@ -165,25 +165,7 @@ class LatentModelAdapter:
             latent = trajectories.reshape(-1, trajectories.shape[-1])
             logits = self.goal_head(latent)[:, goal_index]
             probs = torch.sigmoid(logits).reshape(len(candidates), num_samples, self.cfg["planning_horizon"])
-        # Keep the original mean as the default. It averages away an early
-        # successful transition when later imagined states drift. The other
-        # reductions are diagnostic/planning ablations over the same rollout.
-        if score_reduction == "mean":
-            scores = probs.mean(dim=(1, 2))
-        elif score_reduction == "first":
-            scores = probs[:, :, 0].mean(dim=1)
-        elif score_reduction == "final":
-            scores = probs[:, :, -1].mean(dim=1)
-        elif score_reduction == "max":
-            scores = probs.amax(dim=2).mean(dim=1)
-        elif score_reduction == "discounted":
-            discount = torch.arange(probs.shape[2], device=probs.device, dtype=probs.dtype)
-            weights = torch.pow(0.8, discount)
-            weights = weights / weights.sum()
-            scores = (probs.mean(dim=1) * weights).sum(dim=1)
-        else:
-            raise ValueError(f"unknown score reduction {score_reduction!r}")
-        return scores.cpu().numpy()
+        return reduce_goal_probabilities(probs, score_reduction).cpu().numpy()
 
     def score_observation(self, rgb, goal_index):
         """Classify one actual rendered observation with the frozen goal head."""
@@ -196,6 +178,26 @@ class LatentModelAdapter:
                 latent = latent.squeeze(2)
             probability = torch.sigmoid(self.goal_head(latent.reshape(-1, latent.shape[-1]))[:, goal_index])
         return float(probability[0].cpu())
+
+
+def reduce_goal_probabilities(probs, reduction="mean"):
+    """Reduce (candidate, sample, horizon) probabilities to one score per candidate."""
+    import torch
+
+    if reduction == "mean":
+        return probs.mean(dim=(1, 2))
+    if reduction == "first":
+        return probs[:, :, 0].mean(dim=1)
+    if reduction == "final":
+        return probs[:, :, -1].mean(dim=1)
+    if reduction == "max":
+        return probs.amax(dim=2).mean(dim=1)
+    if reduction == "discounted":
+        discount = torch.arange(probs.shape[2], device=probs.device, dtype=probs.dtype)
+        weights = torch.pow(0.8, discount)
+        weights = weights / weights.sum()
+        return (probs.mean(dim=1) * weights).sum(dim=1)
+    raise ValueError(f"unknown score reduction {reduction!r}")
 
 
 def load_adapter(model_name, checkpoint, head_checkpoint, config_path, device):
@@ -616,7 +618,7 @@ def evaluate(args, task=None):
         "goal_label_seed_overlap": False,
         "original_training_seed_provenance": "unavailable in public TinyWMCraft archive; disjointness cannot be proven",
         "success_definition": "Craftax Classic COLLECT_WOOD/COLLECT_STONE achievement flag",
-        "planner_score": "mean probability/inventory presence across future horizon",
+        "planner_score": f"{getattr(args, 'score_reduction', 'mean')} probability/inventory presence",
         "action_conditioning_diagnostics": "action_conditioning_diagnostics.json",
         "summary": summary,
     }, indent=2, default=str) + "\n")
