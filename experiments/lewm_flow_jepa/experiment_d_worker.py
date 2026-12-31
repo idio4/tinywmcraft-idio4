@@ -107,12 +107,20 @@ def main():
     lock.verify()
     assets(args.mode=='full')
     smoke=args.mode=='smoke'
-    start=time.monotonic()
+    timings=[]
+    def record(phase,wall,cpu):
+        torch.cuda.synchronize()
+        timings.append(dict(phase=phase,wall_seconds=time.monotonic()-wall,
+                            process_cpu_seconds=time.process_time()-cpu))
+        (OUT/'timings.json').write_text(json.dumps(timings,indent=2))
+    start,cpu=time.monotonic(),time.process_time()
     for model in ev.MODELS:
         replay.run(model,smoke,device="cuda")
-    print('Replay seconds',time.monotonic()-start,flush=True)
+    record('D0 cache',start,cpu)
+    start,cpu=time.monotonic(),time.process_time()
     dev=OUT/('smoke' if smoke else 'dev')
     d.prepare_dev(dev,smoke=smoke,device='cuda')
+    record('Simulator and encoding',start,cpu)
     if smoke:
         d.run_smoke(data_dir=dev,d0_root=OUT/'d0',out=dev/'training',updates=2,device='cuda')
         ev.DATA=dev
@@ -130,15 +138,20 @@ def main():
                     with zipfile.ZipFile(artifact.get_local_copy(extract_archive=False)) as z:
                         z.extractall(OUT)
         if not (OUT/'memorization').exists():
+            start,cpu=time.monotonic(),time.process_time()
             d.run_memorization(data_dir=dev,out=OUT/'memorization',updates=500,device='cuda')
+            record('Memorization',start,cpu)
             upload(task,'memorization',(OUT/'memorization').rglob('*'))
         for seed in ev.SEEDS:
             folder=OUT/'main'/str(seed)
             if not folder.exists():
+                start,cpu=time.monotonic(),time.process_time()
                 d.run_seed(seed,dev,OUT/'d0',OUT,updates=500,device='cuda')
+                record('Seed '+str(seed),start,cpu)
             assert len(list(folder.rglob('*.pt')))>=10
             upload(task,'seed'+str(seed),folder.rglob('*'))
         lock.verify()
+        start,cpu=time.monotonic(),time.process_time()
         engine=Engine()
         spec=next(item for item in catalog() if item.name=='gather_stone')
         for split in ev.SPLITS:
@@ -157,6 +170,7 @@ def main():
             ev.analyze(model,ev.SEEDS,ev.SPLITS)
         tables()
         assert before==(ev.RESULT/'tables.md').read_bytes()
+        record('Audit and evaluation',start,cpu)
         upload(task,'evaluation',[p for p in OUT.rglob('*') if p.relative_to(OUT).parts[0] not in
                ['main','memorization','smoke'] and p.name!='branch_rgb.npy' and p.suffix!='.npz'])
     task.close()

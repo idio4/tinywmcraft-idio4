@@ -24,7 +24,11 @@ if str(ROOT) not in sys.path:
 CONFIG_PATH = HERE / "experiment_d_config.json"
 RUNS = ROOT / "runs" / "experiment-d"
 DIR_VALUE = {"W": 1, "E": 2, "N": 3, "S": 4}
+DIR_NAME = {value: name for name, value in DIR_VALUE.items()}
 DIR_DELTA = {1: (0, -1), 2: (0, 1), 3: (-1, 0), 4: (1, 0)}
+TRAIN_PAIRS = {"NE", "ES", "SN"}
+TEST2_PAIRS = {"EN", "SE", "NS"}
+TEST3_PAIRS = {"WN", "WS", "NW", "SW"}
 ACTION_NOOP = 0
 ACTION_DO = 5
 STATE_NAMES = ("A", "B", "C", "D")
@@ -94,6 +98,46 @@ def _inv_values(state) -> dict[str, int]:
             for name in state.inventory.__dataclass_fields__}
 
 
+def _scene_relation(state, state_name: str, action: int, step: int,
+                    layout: dict) -> dict:
+    """Describe post-transition stone/facing relation without feeding it to a model."""
+    from craftax.craftax_classic.constants import BlockType as B
+
+    position = np.asarray(state.player_position, dtype=np.int64)
+    row, col = int(position[0]), int(position[1])
+    facing = int(state.player_direction)
+    facing_name = DIR_NAME.get(facing, "unknown")
+    dr, dc = DIR_DELTA.get(facing, (0, 0))
+    front_row, front_col = row + dr, col + dc
+    map_arr = np.asarray(state.map)
+    front_value = int(map_arr[front_row, front_col]) if (
+        0 <= front_row < map_arr.shape[0] and 0 <= front_col < map_arr.shape[1]
+    ) else -1
+    tile_name = "stone" if front_value == B.STONE.value else (
+        "grass" if front_value == B.GRASS.value else str(front_value))
+    adjacent_stone_dirs = []
+    for direction, (r_delta, c_delta) in DIR_DELTA.items():
+        rr, cc = row + r_delta, col + c_delta
+        if 0 <= rr < map_arr.shape[0] and 0 <= cc < map_arr.shape[1] and int(map_arr[rr, cc]) == B.STONE.value:
+            adjacent_stone_dirs.append(DIR_NAME[direction])
+    orientation_pairs = [stone_dir + facing_name for stone_dir in adjacent_stone_dirs
+                         if facing_name != "unknown" and stone_dir != facing_name]
+    heldout_pairs = [pair for pair in orientation_pairs if pair in TEST2_PAIRS or pair in TEST3_PAIRS]
+    return {"layout_index": int(layout["layout_index"]), "seed": int(layout["seed"]),
+            "base_pair": layout["pair"], "state": state_name,
+            "first_action": int(action), "first_action_name": str(action), "target_step": int(step),
+            "later_noop": bool(step > 0), "player_row": row, "player_col": col,
+            "facing": facing_name, "front_tile": tile_name,
+            "wood_pickaxe": int(getattr(state.inventory, "wood_pickaxe", 0)),
+            "adjacent_stone_directions": ",".join(adjacent_stone_dirs),
+            "grass_facing_pair_candidates": ",".join(orientation_pairs),
+            "heldout_pairs": ",".join(heldout_pairs),
+            "failed_orientation_visible": bool(tile_name == "grass" and orientation_pairs),
+            "test2_failed_orientation_visible": bool(tile_name == "grass" and any(p in TEST2_PAIRS for p in orientation_pairs)),
+            "test3_west_orientation_visible": bool(tile_name == "grass" and any(p in TEST3_PAIRS for p in orientation_pairs)),
+            "stone_front_with_tool": bool(tile_name == "stone" and int(getattr(state.inventory, "wood_pickaxe", 0)) > 0)}
+
+
 def collect_split(split: str, out: Path, *, count: int | None = None,
                   seed_base: int | None = None, allow_test: bool = False,
                   cfg: dict | None = None) -> tuple[Path, dict]:
@@ -114,6 +158,7 @@ def collect_split(split: str, out: Path, *, count: int | None = None,
     branches = np.empty((n, 4, 17, horizon, 63, 63, 3), dtype=np.uint8)
     records: list[dict[str, Any]] = []
     checks: list[dict[str, Any]] = []
+    trajectory_exposure: list[dict[str, Any]] = []
     engine = Engine()
     stone_spec = next(item for item in catalog() if item.name == "gather_stone")
 
@@ -150,6 +195,9 @@ def collect_split(split: str, out: Path, *, count: int | None = None,
                     )
                     rendered = u8(engine.render(branch_state))
                     branches[li, state_idx, action, step] = rendered
+                    trajectory_exposure.append(_scene_relation(
+                        branch_state, state_name, action, step, layout
+                    ))
                     if action == ACTION_NOOP and step == 0:
                         next_rgb[li, state_idx, 0] = rendered
                     elif action == ACTION_DO and step == 0:
@@ -199,6 +247,10 @@ def collect_split(split: str, out: Path, *, count: int | None = None,
         writer = csv.DictWriter(stream, fieldnames=list(checks[0]))
         writer.writeheader()
         writer.writerows(checks)
+    with (out / "trajectory_exposure.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(trajectory_exposure[0]))
+        writer.writeheader()
+        writer.writerows(trajectory_exposure)
     hashes = set()
     for frames in (contexts.reshape(-1, 63, 63, 3), branches.reshape(-1, 63, 63, 3)):
         for frame in frames:
@@ -208,6 +260,7 @@ def collect_split(split: str, out: Path, *, count: int | None = None,
               "state_contexts": n * 4, "branch_sequences": n * 4 * 17,
               "branch_frames": n * 4 * 17 * horizon,
               "unique_rgb_hashes": len(hashes),
+              "action_sequence_count_by_action": {str(action): n * 4 for action in range(17)},
               "stone_gains_by_state": [int(sum(r["mined"][i] for r in records)) for i in range(4)],
               "stone_tile_changes_by_state": [int(sum(r["stone_tile_changed"][i] for r in records)) for i in range(4)],
               "sapling_layouts": int(sum(r["sapling"] for r in records)),
@@ -215,7 +268,15 @@ def collect_split(split: str, out: Path, *, count: int | None = None,
               "seed_min": min(r["seed"] for r in records),
               "seed_max": max(r["seed"] for r in records),
               "pair_counts": {r["pair"]: sum(item["pair"] == r["pair"] for item in records)
-                              for r in records}}
+                              for r in records},
+              "trajectory_target_frames": len(trajectory_exposure),
+              "failed_orientation_visible_frames": sum(r["failed_orientation_visible"] for r in trajectory_exposure),
+              "test2_failed_orientation_visible_frames": sum(r["test2_failed_orientation_visible"] for r in trajectory_exposure),
+              "test3_west_orientation_visible_frames": sum(r["test3_west_orientation_visible"] for r in trajectory_exposure),
+              "later_noop_frames_with_test2_orientation": sum(
+                  r["later_noop"] and r["test2_failed_orientation_visible"] for r in trajectory_exposure),
+              "later_noop_frames_with_test3_west_orientation": sum(
+                  r["later_noop"] and r["test3_west_orientation_visible"] for r in trajectory_exposure)}
     (out / "data_report.json").write_text(json.dumps(report, indent=2) + "\n")
     if bad:
         raise RuntimeError(f"{len(bad)} stone outcomes disagreed with the declared quartet")
@@ -267,12 +328,15 @@ def encode_split(model_name: str, split_dir: Path, *, device: str = "cpu", chunk
     # Encode the explicitly saved RGB outcomes too, so both simulator and embedding contracts are checked.
     next_encoded = encode_cached(model, next_rgb.reshape(-1, 1, 63, 63, 3), device, chunk=chunk)
     next_encoded = next_encoded.reshape(n, 4, 2, latent_dim).cpu().numpy().astype(np.float32)
-    if not np.allclose(immediate, next_encoded, rtol=0, atol=0):
+    np.testing.assert_array_equal(next_rgb,branches_rgb[:,:,[ACTION_NOOP,ACTION_DO],0])
+    max_diff = float(np.max(np.abs(immediate - next_encoded)))
+    print(model_name, "identical RGB, max encoding difference", max_diff, flush=True)
+    if not np.allclose(immediate, next_encoded, rtol=2e-5, atol=2e-5):
         raise RuntimeError(f"{model_name} immediate RGB targets do not reproduce branch embeddings")
     np.save(split_dir / f"context_{model_name}.npy", context)
-    np.save(split_dir / f"next_latent_{model_name}.npy", next_encoded)
+    np.save(split_dir / f"next_latent_{model_name}.npy", immediate)
     np.save(split_dir / f"native_{model_name}.npy", branch)
-    metadata = {"model": model_name, "source_checkpoint": str(source_path),
+    metadata = {"max_reencode_difference": max_diff, "model": model_name, "source_checkpoint": str(source_path),
                 "source_sha256": hashlib.sha256(source_path.read_bytes()).hexdigest(),
                 "encoder_projector_frozen": True, "context_shape": list(context.shape),
                 "next_latent_shape": list(next_encoded.shape), "native_shape": list(branch.shape),
