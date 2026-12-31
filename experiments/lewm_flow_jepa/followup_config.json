@@ -1,0 +1,17 @@
+{
+  "pairs_per_resource": {"train":80, "val":40, "test":80, "old":20, "cue":20},
+  "smoke_pairs":4,
+  "conditions":["valid","invalid"],
+  "history":2, "horizon":8, "actions":17, "scored_step":1,
+  "draws":{"lewm":1,"flow_jepa":4}, "euler_steps":8,
+  "extra":"first 16 test pairs, 16 shared draws, original 4 first",
+  "seeds":[3072,3073,3074], "epochs":200, "lr":0.01,
+  "standardization":"source train, sample SD floor 1e-5",
+  "probe":"linear and 64 GELU hidden for original/B if any source validation DO balanced accuracy below .80; AdamW default decay, positive class weight negatives/positives",
+  "threshold":"maximize validation DO balanced accuracy on source domain only; nearest 0.5 among tied observed thresholds, plus fixed 0.5",
+  "ranking":"strict mean sigmoid probability in float32; ties exact, midrank; separate float64 and raw logits; near means DO within tolerance of best alternative",
+  "prob_tol":1e-6, "logit_tol":1e-5, "norm_floor":1e-8,
+  "primary":"paired mean squared interaction error reduction against zero and ratio of summed reductions to summed reference energy",
+  "bootstrap":2000, "bootstrap_seed":46412,
+  "intervals":"percentile 95%, shared layout indices, average probe seeds first"
+}

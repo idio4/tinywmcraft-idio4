@@ -1,0 +1,1668 @@
+{
+  "seeds": [
+    3072,
+    3073,
+    3074
+  ],
+  "layouts": {
+    "train": [
+      {
+        "seed": 110000000,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000001,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000002,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000003,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000004,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000005,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000006,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000007,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000008,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000009,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000010,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000011,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000012,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000013,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000014,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000015,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000016,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000017,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000018,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000019,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000020,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000021,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000022,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000023,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000024,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000025,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000026,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000027,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000028,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000029,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000030,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000031,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000032,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000033,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000034,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000035,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000036,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000037,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000038,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000039,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000040,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000041,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000042,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000043,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000044,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000045,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000046,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000047,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000048,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000049,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000050,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000051,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000052,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000053,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000054,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000055,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000056,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000057,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000058,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000059,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000060,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000061,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000062,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000063,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000064,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000065,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000066,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000067,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000068,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000069,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000070,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000071,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000072,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000073,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000074,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000075,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000076,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000077,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000078,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000079,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000080,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000081,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000082,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000083,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000084,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000085,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000086,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000087,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000088,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000089,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000090,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000091,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000092,
+        "pair": "SN"
+      },
+      {
+        "seed": 110000093,
+        "pair": "NE"
+      },
+      {
+        "seed": 110000094,
+        "pair": "ES"
+      },
+      {
+        "seed": 110000095,
+        "pair": "SN"
+      }
+    ],
+    "val": [
+      {
+        "seed": 111000000,
+        "pair": "NE"
+      },
+      {
+        "seed": 111000001,
+        "pair": "ES"
+      },
+      {
+        "seed": 111000002,
+        "pair": "SN"
+      },
+      {
+        "seed": 111000003,
+        "pair": "NE"
+      },
+      {
+        "seed": 111000004,
+        "pair": "ES"
+      },
+      {
+        "seed": 111000005,
+        "pair": "SN"
+      },
+      {
+        "seed": 111000006,
+        "pair": "NE"
+      },
+      {
+        "seed": 111000007,
+        "pair": "ES"
+      },
+      {
+        "seed": 111000008,
+        "pair": "SN"
+      },
+      {
+        "seed": 111000009,
+        "pair": "NE"
+      },
+      {
+        "seed": 111000010,
+        "pair": "ES"
+      },
+      {
+        "seed": 111000011,
+        "pair": "SN"
+      },
+      {
+        "seed": 111000012,
+        "pair": "NE"
+      },
+      {
+        "seed": 111000013,
+        "pair": "ES"
+      },
+      {
+        "seed": 111000014,
+        "pair": "SN"
+      },
+      {
+        "seed": 111000015,
+        "pair": "NE"
+      },
+      {
+        "seed": 111000016,
+        "pair": "ES"
+      },
+      {
+        "seed": 111000017,
+        "pair": "SN"
+      },
+      {
+        "seed": 111000018,
+        "pair": "NE"
+      },
+      {
+        "seed": 111000019,
+        "pair": "ES"
+      },
+      {
+        "seed": 111000020,
+        "pair": "SN"
+      },
+      {
+        "seed": 111000021,
+        "pair": "NE"
+      },
+      {
+        "seed": 111000022,
+        "pair": "ES"
+      },
+      {
+        "seed": 111000023,
+        "pair": "SN"
+      }
+    ],
+    "test1": [
+      {
+        "seed": 112000000,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000001,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000002,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000003,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000004,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000005,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000006,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000007,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000008,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000009,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000010,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000011,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000012,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000013,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000014,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000015,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000016,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000017,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000018,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000019,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000020,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000021,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000022,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000023,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000024,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000025,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000026,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000027,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000028,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000029,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000030,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000031,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000032,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000033,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000034,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000035,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000036,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000037,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000038,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000039,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000040,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000041,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000042,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000043,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000044,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000045,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000046,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000047,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000048,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000049,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000050,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000051,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000052,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000053,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000054,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000055,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000056,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000057,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000058,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000059,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000060,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000061,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000062,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000063,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000064,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000065,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000066,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000067,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000068,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000069,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000070,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000071,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000072,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000073,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000074,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000075,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000076,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000077,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000078,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000079,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000080,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000081,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000082,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000083,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000084,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000085,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000086,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000087,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000088,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000089,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000090,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000091,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000092,
+        "pair": "SN"
+      },
+      {
+        "seed": 112000093,
+        "pair": "NE"
+      },
+      {
+        "seed": 112000094,
+        "pair": "ES"
+      },
+      {
+        "seed": 112000095,
+        "pair": "SN"
+      }
+    ],
+    "test2": [
+      {
+        "seed": 113000000,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000001,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000002,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000003,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000004,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000005,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000006,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000007,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000008,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000009,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000010,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000011,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000012,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000013,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000014,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000015,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000016,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000017,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000018,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000019,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000020,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000021,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000022,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000023,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000024,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000025,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000026,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000027,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000028,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000029,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000030,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000031,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000032,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000033,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000034,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000035,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000036,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000037,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000038,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000039,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000040,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000041,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000042,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000043,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000044,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000045,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000046,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000047,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000048,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000049,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000050,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000051,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000052,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000053,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000054,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000055,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000056,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000057,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000058,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000059,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000060,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000061,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000062,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000063,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000064,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000065,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000066,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000067,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000068,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000069,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000070,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000071,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000072,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000073,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000074,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000075,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000076,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000077,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000078,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000079,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000080,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000081,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000082,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000083,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000084,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000085,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000086,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000087,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000088,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000089,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000090,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000091,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000092,
+        "pair": "NS"
+      },
+      {
+        "seed": 113000093,
+        "pair": "EN"
+      },
+      {
+        "seed": 113000094,
+        "pair": "SE"
+      },
+      {
+        "seed": 113000095,
+        "pair": "NS"
+      }
+    ],
+    "test3": [
+      {
+        "seed": 114000000,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000001,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000002,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000003,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000004,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000005,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000006,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000007,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000008,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000009,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000010,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000011,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000012,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000013,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000014,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000015,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000016,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000017,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000018,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000019,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000020,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000021,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000022,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000023,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000024,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000025,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000026,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000027,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000028,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000029,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000030,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000031,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000032,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000033,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000034,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000035,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000036,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000037,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000038,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000039,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000040,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000041,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000042,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000043,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000044,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000045,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000046,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000047,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000048,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000049,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000050,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000051,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000052,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000053,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000054,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000055,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000056,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000057,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000058,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000059,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000060,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000061,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000062,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000063,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000064,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000065,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000066,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000067,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000068,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000069,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000070,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000071,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000072,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000073,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000074,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000075,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000076,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000077,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000078,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000079,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000080,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000081,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000082,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000083,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000084,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000085,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000086,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000087,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000088,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000089,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000090,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000091,
+        "pair": "SW"
+      },
+      {
+        "seed": 114000092,
+        "pair": "WN"
+      },
+      {
+        "seed": 114000093,
+        "pair": "WS"
+      },
+      {
+        "seed": 114000094,
+        "pair": "NW"
+      },
+      {
+        "seed": 114000095,
+        "pair": "SW"
+      }
+    ]
+  },
+  "primary": "test2 J_pct D3-D1",
+  "steps": 500,
+  "extra": "first 16 per test split, D1 D3 D4 Flow only",
+  "bootstrap": "2000 stratified paired layouts, seed 46412",
+  "example": "first test2 layout",
+  "counterexample": "max seed-mean D3 minus D1 squared joint error per model on test2",
+  "hashes": {
+    "experiment_d_config.json": "9501f6f4fddb1d813bfca88703e60ace8dfe2ebd6de398bc1528e5771278c6f0",
+    "experiment_d_metrics.py": "8f2f6240e128004a7e77313c1a3fe50f395a026aa0f6956966384396e09dcf18",
+    "experiment_d_eval.py": "295ba38d5f02430d9593068751d6734921d04e4523944cf18bc5877b69743f25",
+    "experiment_d_probes.py": "9a52d6287fb53c00f2d7870ae6a266deca51e0aefecc12ad5ec2c9ee490b4c22",
+    "experiment_d_lock.py": "dc5f2018b0c0fc771d4a43fe3adf71c8b4ace30d8cb87d912a83881fc4aac5a6",
+    "experiment_d_replay.py": "b8101a8a6dd1c2245d8dbf58073e29ed6dc74f663ba87fc91d31a046827c86ef",
+    "experiment_d_scenes.py": "25a0084508ad9d4f5c77d865d5a798612b85855f70f6807c3ad56d4ca146c8f9",
+    "followup_config.json": "603eca029b381119092c80ff0a66a265ba93c301ba307d982af82f380ea2f63c",
+    "followup_analysis.py": "cfa7282ae524444fbdabbf0217d7f7b0dd53e4b561994f18c04c02777e3846f4"
+  }
+}

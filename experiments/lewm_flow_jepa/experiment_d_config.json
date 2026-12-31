@@ -1,0 +1,59 @@
+{
+  "experiment": "D",
+  "models": ["lewm", "flow_jepa"],
+  "pretrained_checkpoint": {
+    "lewm": "runs/counterfactual-full/source_models/lewm.pt",
+    "flow_jepa": "runs/counterfactual-full/source_models/flow_jepa.pt"
+  },
+  "frozen_reference_checkpoints": {
+    "lewm_B_aux": "runs/interaction-full/interaction/lewm/lewm.pt",
+    "flow_jepa_B_aux": "runs/interaction-full/interaction/flow_jepa/flow_jepa.pt"
+  },
+  "fine_tuning_seeds": [3072, 3073, 3074],
+  "split_specs": {
+    "train": {
+      "count": 96,
+      "seed_base": 110000000,
+      "pairs": [["N", "E"], ["E", "S"], ["S", "N"]]
+    },
+    "val": {
+      "count": 24,
+      "seed_base": 111000000,
+      "pairs": [["N", "E"], ["E", "S"], ["S", "N"]]
+    },
+    "test1": {
+      "count": 96,
+      "seed_base": 112000000,
+      "pairs": [["N", "E"], ["E", "S"], ["S", "N"]]
+    },
+    "test2": {
+      "count": 96,
+      "seed_base": 113000000,
+      "pairs": [["E", "N"], ["S", "E"], ["N", "S"]]
+    },
+    "test3": {
+      "count": 96,
+      "seed_base": 114000000,
+      "pairs": [["W", "N"], ["W", "S"], ["N", "W"], ["S", "W"]]
+    }
+  },
+  "direction_values": {"W": 1, "E": 2, "N": 3, "S": 4},
+  "pair_assignment_order": "layout_index_mod_assignment_count",
+  "context_frames": 2,
+  "prediction_horizon": 8,
+  "actions": 17,
+  "action_order": "Craftax action IDs 0..16; DO=5; NOOP=0",
+  "updates_per_main_run": 500,
+  "batch_layouts_per_update": 1,
+  "sequences_per_update": 68,
+  "optimizer": {"name": "AdamW", "learning_rate": 0.00005, "weight_decay": 0.0001, "max_grad_norm": 1.0},
+  "auxiliary_initial_gradient_ratio": 0.25,
+  "d0_cache_windows_per_model": 102000,
+  "d0_cache_contract": "runs/experiment-d/d0/{model}/{seed}.npz; emb[500,68,L,128], actions[500,68,L-1]; smoke=smoke.npz first 2 slices",
+  "calibration_layout_indices": [0, 1, 32, 64],
+  "smoke": {"train_layouts": 3, "val_layouts": 3, "updates_per_arm": 2, "memorization_updates": 4},
+  "memorization": {"training_layouts": 8, "max_updates": 500},
+  "frozen_modules": ["encoder", "projector"],
+  "trainable_modules": ["action_encoder", "predictor", "pred_proj"],
+  "test_generation_requires_lock": true
+}
