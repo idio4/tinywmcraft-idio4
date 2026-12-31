@@ -165,7 +165,8 @@ def main():
             hashes={str(f.relative_to(OUT)):hashlib.sha256(f.read_bytes()).hexdigest()
                     for f in folder.rglob('*.pt')}
             (folder/'checkpoint_hashes.json').write_text(json.dumps(hashes,indent=2))
-            upload(task,'seed'+str(seed),folder.rglob('*'))
+            if not args.resume or 'seed'+str(seed) not in parent.artifacts:
+                upload(task,'seed'+str(seed),folder.rglob('*'))
         lock.verify()
         start,cpu=time.monotonic(),time.process_time()
         engine=Engine()
@@ -176,10 +177,12 @@ def main():
         lock.verify()
         audit.overlap()
         audit.visibility()
+        ev.RESULT.mkdir(exist_ok=True,parents=True)
         for model in ev.MODELS:
             ev.probes(model,ev.SPLITS)
             ev.cache(model,ev.SEEDS,ev.SPLITS)
             ev.analyze(model,ev.SEEDS,ev.SPLITS)
+        upload(task,'raw_evaluation',ev.RESULT.rglob('*'))
         tables()
         before=(ev.RESULT/'tables.md').read_bytes()
         for model in ev.MODELS:
