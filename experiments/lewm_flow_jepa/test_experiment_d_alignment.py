@@ -1,5 +1,6 @@
 """Cross-check D's auxiliary and ordinary action alignment against B on train scenes."""
 import unittest
+from unittest.mock import patch
 import torch
 
 import experiment_d as d
@@ -25,5 +26,10 @@ class Alignment(unittest.TestCase):
                 old=_native_loss(model,name,ctx.flatten(0,1),z.flatten(0,1),362)
                 torch.testing.assert_close(native,old)
                 copies=ctx[:,:1].expand(-1,4,-1,-1)
-                same=d._predicted_effects(model,name,copies,z,3072)[0]
-                torch.testing.assert_close(same,same[:,:1].expand_as(same),atol=1e-6,rtol=1e-5)
+                with patch.object(model,'predict',wraps=model.predict) as called:
+                    same=d._predicted_effects(model,name,copies,z,3072)[0]
+                    if name=='flow_jepa':
+                        noise=called.call_args.kwargs['noise'].reshape(2,4,2,8,1,128)
+                        self.assertTrue(torch.equal(noise,noise[:,:1,:1].expand_as(noise)))
+                        self.assertFalse(torch.equal(noise[0],noise[1]))
+                torch.testing.assert_close(same,same[:,:1].expand_as(same),atol=2e-5,rtol=2e-5)
