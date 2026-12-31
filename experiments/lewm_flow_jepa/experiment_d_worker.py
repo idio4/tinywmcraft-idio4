@@ -44,7 +44,7 @@ def install(url,path,sha=None):
 def assets(full):
     from clearml import Task
     from failure_localization import checkpoints
-    from goal_heads import local_copy
+    from clearml import StorageManager
     b=Task.get_task(task_id=B_ID)
     for model,digests in HASHES.items():
         install(b.get_parameters()[f'Args/{model}_checkpoint'],checkpoints(model)['original'],digests[0])
@@ -54,7 +54,7 @@ def assets(full):
     install(data,ROOT/'data/train.npz')
     if full:
         base=b.get_parameters()['Args/lewm_checkpoint'].split('/models/')[0]
-        audit=local_copy(base+'/craftax-experiment-d-inputs/craftax-d-replay-audit-v1.zip')
+        audit=Path(StorageManager.get_local_copy(remote_url=base+'/craftax-experiment-d-inputs/craftax-d-replay-audit-v1.zip',extract_archive=False))
         assert hashlib.sha256(audit.read_bytes()).hexdigest()=='648bb862601fe8d8a9cc62ac52efaf9a10d458ee1be66d73da46c53daac942d0'
         with zipfile.ZipFile(audit) as z:
             z.extractall(ROOT)
