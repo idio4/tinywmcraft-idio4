@@ -86,9 +86,7 @@ def _stone_layout_state(engine, spec, seed: int, stone_direction: int, facing: i
     target = (center[0] + dr, center[1] + dc)
     grid = grid.at[target[0], target[1]].set(B.STONE.value)
     state = state.replace(map=grid,
-                          player_direction=state.player_direction.dtype.type(facing)
-                          if hasattr(state.player_direction.dtype, "type")
-                          else facing,
+                          player_direction=facing,
                           inventory=_inventory(state, wood_pickaxe=wood_pickaxe))
     return state, target
 
@@ -101,7 +99,7 @@ def _inv_values(state) -> dict[str, int]:
 def _scene_relation(state, state_name: str, action: int, step: int,
                     layout: dict) -> dict:
     """Describe post-transition stone/facing relation without feeding it to a model."""
-    from craftax.craftax_classic.constants import BlockType as B
+    from craftax.craftax_classic.constants import Action, BlockType as B
 
     position = np.asarray(state.player_position, dtype=np.int64)
     row, col = int(position[0]), int(position[1])
@@ -125,7 +123,8 @@ def _scene_relation(state, state_name: str, action: int, step: int,
     heldout_pairs = [pair for pair in orientation_pairs if pair in TEST2_PAIRS or pair in TEST3_PAIRS]
     return {"layout_index": int(layout["layout_index"]), "seed": int(layout["seed"]),
             "base_pair": layout["pair"], "state": state_name,
-            "first_action": int(action), "first_action_name": str(action), "target_step": int(step),
+            "first_action": int(action), "first_action_name": Action(int(action)).name,
+            "target_step": int(step),
             "later_noop": bool(step > 0), "player_row": row, "player_col": col,
             "facing": facing_name, "front_tile": tile_name,
             "wood_pickaxe": int(getattr(state.inventory, "wood_pickaxe", 0)),
@@ -619,11 +618,20 @@ def _model_eval_metrics(model, model_name: str, context, target, seed: int) -> d
         pair, joint, parts = auxiliary_losses(model, model_name, context, target, seed + 1)
         predicted, actual = parts["predicted_effects"], parts["actual_effects"]
         per_state = ((predicted - actual).square().mean(dim=(0, 2))).cpu().tolist()
+        if joint is not None:
+            predicted_joint = (predicted[:, 0] - predicted[:, 1]) - (predicted[:, 2] - predicted[:, 3])
+            actual_joint = (actual[:, 0] - actual[:, 1]) - (actual[:, 2] - actual[:, 3])
+            squared_error = float((predicted_joint - actual_joint).square().sum())
+            target_energy = float(actual_joint.square().sum())
+            joint_score = 100.0 * (1.0 - squared_error / target_energy) if target_energy > 1e-12 else None
+        else:
+            squared_error = target_energy = joint_score = None
         joint_error = float(joint) if joint is not None else None
         return {"native_loss": float(native), "pair_auxiliary_loss": float(pair),
                 "ab_pair_loss": float(parts["ab"]),
                 "cd_pair_loss": float(parts["cd"]) if parts["cd"] is not None else None,
-                "joint_error": joint_error,
+                "joint_error_mse": joint_error, "joint_squared_error": squared_error,
+                "joint_target_energy": target_energy, "joint_score_percent": joint_score,
                 "individual_effect_mse_A_B_C_D": [float(x) for x in per_state]}
 
 
@@ -641,7 +649,9 @@ def fit_arm(model_name: str, arm: str, seed: int, data_dir: Path, d0_root: Path,
         raise RuntimeError("CUDA was requested but is unavailable")
     checkpoint_path = out / f"{model_name}.pt"
     summary_path = out / "training_summary.json"
-    if checkpoint_path.exists() and summary_path.exists():
+    if checkpoint_path.exists():
+        if not summary_path.exists():
+            raise FileExistsError(f"checkpoint exists without a summary; refusing retrain: {checkpoint_path}")
         existing = json.loads(summary_path.read_text())
         if int(existing.get("updates", -1)) == int(updates) and existing.get("seed") == int(seed):
             existing["skipped_existing"] = True
@@ -682,13 +692,14 @@ def fit_arm(model_name: str, arm: str, seed: int, data_dir: Path, d0_root: Path,
         emb_all = torch.as_tensor(emb_all[:updates].copy(), dtype=torch.float32, device=device_obj)
         action_all = torch.as_tensor(action_all[:updates].copy(), dtype=torch.long, device=device_obj)
         train_layouts = 0
-        action_counts = np.bincount(action_all.cpu().numpy().reshape(-1), minlength=17).tolist()
+        native_action_counts = action_all[:, :, :2] if model_name == "lewm" else action_all[:, :, 1:9]
+        action_counts = np.bincount(native_action_counts.cpu().numpy().reshape(-1), minlength=17).tolist()
     else:
         context, target = _read_model_cache(data_dir / "train", model_name, device_obj)
         if layout_limit is not None:
             context, target = context[:layout_limit], target[:layout_limit]
         train_layouts = len(context)
-        action_counts = [int(train_layouts * 4) for _ in range(17)]
+        action_counts = [int(updates * 4) for _ in range(17)]
 
     optimizer = torch.optim.AdamW(trainable, lr=5e-5, weight_decay=1e-4)
     torch.manual_seed(seed)
@@ -800,11 +811,22 @@ def fit_arm(model_name: str, arm: str, seed: int, data_dir: Path, d0_root: Path,
     frozen_after = _named_hashes(model, ("encoder", "projector"))
     trainable_changed = [name for name, before in trainable_before.items()
                          if not torch.equal(before, dict(model.named_parameters())[name].detach().cpu())]
+    module_names = sorted({name.split(".", 1)[0] for name in trainable_before})
+    module_update_status = {
+        module_name: {"parameter_tensors": sum(name.split(".", 1)[0] == module_name
+                                                 for name in trainable_before),
+                      "changed_tensors": sum(name in trainable_changed and
+                                               name.split(".", 1)[0] == module_name
+                                               for name in trainable_before)}
+        for module_name in module_names
+    }
     frozen_ok = frozen_before == frozen_after
     if not frozen_ok:
         raise RuntimeError(f"frozen visual parameters changed in {model_name}/{arm}")
     if updates > 0 and not trainable_changed:
         raise RuntimeError(f"trainable dynamics parameters did not change in {model_name}/{arm}")
+    if updates > 0 and any(row["changed_tensors"] == 0 for row in module_update_status.values()):
+        raise RuntimeError(f"one or more trainable modules did not update in {model_name}/{arm}: {module_update_status}")
     checkpoint = {"model": model.state_dict(), "metadata": {
         "model": model_name, "config": model_cfg, "arm": arm, "seed": int(seed),
         "updates": int(updates), "initial_checkpoint": str(source_path),
@@ -824,9 +846,14 @@ def fit_arm(model_name: str, arm: str, seed: int, data_dir: Path, d0_root: Path,
                "auxiliary_calibration": calibration_details,
                "frozen_hashes_unchanged": frozen_ok,
                "trainable_parameter_names_changed": trainable_changed,
+               "trainable_module_updates": module_update_status,
                "sequences_per_update": 68,
                "realized_action_counts": action_counts,
                "data_unique_states_per_layout": (2 if arm == "D1" else 4) if arm != "D0" else None,
+               "data_repetitions_per_unique_state": 2 if arm == "D1" else (1 if arm != "D0" else None),
+               "successful_do_count_per_update": (2 if arm == "D1" else (1 if arm in ("D2", "D3", "D4") else None)),
+               "do_branch_count_per_update": 4 if arm != "D0" else None,
+               "successful_do_rate": (0.5 if arm == "D1" else (0.25 if arm in ("D2", "D3", "D4") else None)),
                "training_layouts": train_layouts,
                "checkpoint": str(checkpoint_path)}
     summary_path.write_text(json.dumps(summary, indent=2) + "\n")
@@ -836,6 +863,9 @@ def fit_arm(model_name: str, arm: str, seed: int, data_dir: Path, d0_root: Path,
 def run_seed(seed: int, data_dir: Path = RUNS / "dev", d0_root: Path = RUNS / "d0",
              out: Path = RUNS, updates: int = 500, device: str = "cuda") -> dict:
     """Run the five-arm paired seed; every arm starts from its original model checkpoint."""
+    final_summary = out / "main" / str(seed) / "seed_summary.json"
+    if final_summary.exists():
+        return json.loads(final_summary.read_text())
     results = {}
     for model_name in MODELS:
         for arm in ARMS:
@@ -847,8 +877,8 @@ def run_seed(seed: int, data_dir: Path = RUNS / "dev", d0_root: Path = RUNS / "d
     summary = {"seed": int(seed), "models": list(MODELS), "arms": list(ARMS),
                "updates_per_run": int(updates), "runs": results,
                "elapsed_seconds": float(sum(r.get("training_seconds", 0.0) for r in results.values()))}
-    summary_path = out / "main" / str(seed) / "seed_summary.json"
-    summary_path.write_text(json.dumps(summary, indent=2) + "\n")
+    final_summary.parent.mkdir(parents=True, exist_ok=True)
+    final_summary.write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 
 
@@ -856,6 +886,9 @@ def run_smoke(data_dir: Path = RUNS / "smoke", d0_root: Path = RUNS / "d0",
               out: Path = RUNS / "smoke" / "training", updates: int = 2,
               device: str = "cuda") -> dict:
     """Short cached-embedding run for both models and all five arms."""
+    final_summary = out / "smoke_summary.json"
+    if final_summary.exists():
+        return json.loads(final_summary.read_text())
     results = {}
     for model_name in MODELS:
         for arm in ARMS:
@@ -876,7 +909,8 @@ def run_smoke(data_dir: Path = RUNS / "smoke", d0_root: Path = RUNS / "d0",
                "estimated_full_grid_train_hours": sum(budget.values()) / 3600,
                "estimate_scope": "30 main runs only; excludes data generation, D0 cache and D4 memorization"}
     out.mkdir(parents=True, exist_ok=True)
-    (out / "smoke_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    final_summary.parent.mkdir(parents=True, exist_ok=True)
+    final_summary.write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 
 
@@ -886,14 +920,17 @@ def run_memorization(data_dir: Path = RUNS / "dev", out: Path = RUNS / "memoriza
     import torch
     from train_model import build_model
 
+    final_summary = out / "memorization_summary.json"
+    if final_summary.exists():
+        return json.loads(final_summary.read_text())
     results = {}
     for model_name in MODELS:
         cache_context, cache_target = _read_model_cache(data_dir / "train", model_name, device)
         context, target = cache_context[:8], cache_target[:8]
-        source, source_meta, source_path = _load_source(model_name)
-        model_cfg = source_meta["metadata"]["config"]
+        _, source_state, source_path = _load_source(model_name)
+        model_cfg = source_state["metadata"]["config"]
         initial = build_model(model_name, model_cfg).to(device)
-        initial.load_state_dict(source["model"])
+        initial.load_state_dict(source_state["model"])
         initial.eval()
         trainable = _set_trainable(initial)
         initial_metrics = _model_eval_metrics(initial, model_name, context, target, 3072 + 17)
@@ -909,11 +946,18 @@ def run_memorization(data_dir: Path = RUNS / "dev", out: Path = RUNS / "memoriza
         final_metrics = _model_eval_metrics(model, model_name, context, target, 3072 + 17)
         results[model_name] = {"initial": initial_metrics, "final": final_metrics,
                               "training": result, "checkpoint_discarded": True}
+        (out / model_name / "D4" / f"{model_name}.pt").unlink(missing_ok=True)
+        training_summary_path = out / model_name / "D4" / "training_summary.json"
+        if training_summary_path.exists():
+            training_summary = json.loads(training_summary_path.read_text())
+            training_summary["checkpoint_discarded_after_memorization_check"] = True
+            training_summary_path.write_text(json.dumps(training_summary, indent=2) + "\n")
     summary = {"mode": "d4_memorization", "training_layouts": 8,
                "updates": int(updates), "results": results,
                "conclusion_scope": "train-fit sanity check only; these weights are not grid checkpoints"}
     out.mkdir(parents=True, exist_ok=True)
-    (out / "memorization_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    final_summary.parent.mkdir(parents=True, exist_ok=True)
+    final_summary.write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 
 

@@ -96,6 +96,8 @@ def main():
     from experiment_d_tables import tables
     from mechanics_eval.scenarios import Engine,catalog
     torch.set_num_threads(4)
+    torch.backends.cudnn.allow_tf32=False
+    torch.backends.cuda.matmul.allow_tf32=False
     assert torch.cuda.is_available()
     OUT.mkdir(exist_ok=True,parents=True)
     env=dict(gpu=torch.cuda.get_device_name(0),python=platform.python_version(),cuda=torch.version.cuda,
@@ -118,8 +120,15 @@ def main():
         replay.run(model,smoke,device="cuda")
     record('D0 cache',start,cpu)
     start,cpu=time.monotonic(),time.process_time()
+    import numpy as np
+    d0_counts={}
+    for archive in (OUT/'d0').glob('*/*.npz'):
+        with np.load(archive) as cache:
+            actions=cache['actions'][:,:,1]
+            d0_counts[str(archive.relative_to(OUT))]=np.bincount(actions.flatten(),minlength=17).tolist()
+    (OUT/'d0_first_actions.json').write_text(json.dumps(d0_counts,indent=2))
     dev=OUT/('smoke' if smoke else 'dev')
-    d.prepare_dev(dev,smoke=smoke,device='cuda')
+    d.prepare_dev(dev,smoke=smoke,device='cpu')
     record('Simulator and encoding',start,cpu)
     if smoke:
         d.run_smoke(data_dir=dev,d0_root=OUT/'d0',out=dev/'training',updates=2,device='cuda')
@@ -131,6 +140,10 @@ def main():
             ev.analyze(model,[],ev.SPLITS[:2])
         upload(task,'smoke',[p for p in OUT.rglob('*') if p.suffix not in ['.npy','.npz','.pt']])
     else:
+        import unittest
+        suite=unittest.defaultTestLoader.discover(str(HERE),pattern='test_experiment_d*.py')
+        if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
+            raise RuntimeError('Experiment D checks failed')
         if args.resume:
             parent=Task.get_task(task_id=args.resume)
             for key,artifact in parent.artifacts.items():
@@ -149,6 +162,9 @@ def main():
                 d.run_seed(seed,dev,OUT/'d0',OUT,updates=500,device='cuda')
                 record('Seed '+str(seed),start,cpu)
             assert len(list(folder.rglob('*.pt')))>=10
+            hashes={str(f.relative_to(OUT)):hashlib.sha256(f.read_bytes()).hexdigest()
+                    for f in folder.rglob('*.pt')}
+            (folder/'checkpoint_hashes.json').write_text(json.dumps(hashes,indent=2))
             upload(task,'seed'+str(seed),folder.rglob('*'))
         lock.verify()
         start,cpu=time.monotonic(),time.process_time()
